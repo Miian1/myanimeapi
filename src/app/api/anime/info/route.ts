@@ -7,6 +7,7 @@ export async function GET(request: NextRequest) {
     const searchParams = request.nextUrl.searchParams;
     const id = searchParams.get('id');
     const provider = searchParams.get('provider') || 'gogoanime';
+    const episodePage = parseInt(searchParams.get('episodePage') || '-1', 10);
 
     if (!id) {
       return NextResponse.json(
@@ -19,12 +20,18 @@ export async function GET(request: NextRequest) {
     
     if (!providerInstance) {
       return NextResponse.json(
-        { error: `Provider "${provider}" not found. Available providers: gogoanime, zoro` },
+        { error: `Provider "${provider}" not found. Available providers: gogoanime, zoro, animepahe` },
         { status: 400 }
       );
     }
 
-    const result = await providerInstance.getInfo(id);
+    // Get anime info - AnimePahe supports episodePage parameter
+    let result;
+    if (provider === 'animepahe') {
+      result = await providerInstance.getInfo(id, episodePage);
+    } else {
+      result = await providerInstance.getInfo(id);
+    }
 
     if (!result) {
       return NextResponse.json(

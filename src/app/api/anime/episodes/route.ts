@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
     
     if (!providerInstance) {
       return NextResponse.json(
-        { error: `Provider "${provider}" not found. Available providers: gogoanime, zoro` },
+        { error: `Provider "${provider}" not found. Available providers: gogoanime, zoro, animepahe` },
         { status: 400 }
       );
     }

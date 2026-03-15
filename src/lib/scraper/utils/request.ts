@@ -34,7 +34,7 @@ async function waitForRateLimit(): Promise<void> {
   lastRequestTime = Date.now();
 }
 
-// Cached request function
+// Cached request function with better error handling
 export async function cachedRequest<T>(
   url: string, 
   options: AxiosRequestConfig = {},
@@ -51,31 +51,41 @@ export async function cachedRequest<T>(
   // Rate limiting
   await waitForRateLimit();
   
-  // Make request
-  const response = await axios({
-    url,
-    method: 'GET',
-    headers: {
-      'User-Agent': getRandomUserAgent(),
-      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-      'Accept-Language': 'en-US,en;q=0.5',
-      'Accept-Encoding': 'gzip, deflate',
-      'Connection': 'keep-alive',
-      'Upgrade-Insecure-Requests': '1',
-      ...options.headers,
-    },
-    timeout: 15000,
-    ...options,
-  });
-  
-  // Cache the result
-  cache.set(cacheKey, {
-    data: response.data,
-    timestamp: Date.now(),
-    ttl,
-  });
-  
-  return response.data;
+  try {
+    // Make request
+    const response = await axios({
+      url,
+      method: 'GET',
+      headers: {
+        'User-Agent': getRandomUserAgent(),
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.5',
+        'Accept-Encoding': 'gzip, deflate',
+        'Connection': 'keep-alive',
+        'Upgrade-Insecure-Requests': '1',
+        ...options.headers,
+      },
+      timeout: 20000,
+      validateStatus: (status) => status < 500, // Don't throw on 4xx errors
+      ...options,
+    });
+    
+    if (response.status >= 400) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+    
+    // Cache the result
+    cache.set(cacheKey, {
+      data: response.data,
+      timestamp: Date.now(),
+      ttl,
+    });
+    
+    return response.data;
+  } catch (error) {
+    console.error(`Request failed for ${url}:`, error instanceof Error ? error.message : error);
+    throw error;
+  }
 }
 
 // Clear cache (useful for testing)

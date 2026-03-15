@@ -1,13 +1,16 @@
-// AniList Metadata API - GET /api/anime/metadata?search=naruto or ?id=21
+// AniList Metadata API - Comprehensive metadata endpoint
+// GET /api/anime/metadata?search=naruto or ?id=21
 import { NextRequest, NextResponse } from 'next/server';
-import { searchAniList, getAniListInfo, formatAniListData } from '@/lib/scraper/utils/anilist';
+import { search, getAnimeInfo } from '@/lib/scraper/utils/anilist-meta';
 
 export async function GET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams;
-    const search = searchParams.get('search') || searchParams.get('q');
+    const searchQuery = searchParams.get('search') || searchParams.get('q');
     const id = searchParams.get('id');
     const page = parseInt(searchParams.get('page') || '1', 10);
+    const perPage = parseInt(searchParams.get('perPage') || '20', 10);
+    const type = (searchParams.get('type')?.toUpperCase() || 'ANIME') as 'ANIME' | 'MANGA';
 
     if (id) {
       // Get specific anime by AniList ID
@@ -19,7 +22,7 @@ export async function GET(request: NextRequest) {
         );
       }
 
-      const anime = await getAniListInfo(anilistId);
+      const anime = await getAnimeInfo(anilistId);
       if (!anime) {
         return NextResponse.json(
           { error: `Anime with AniList ID ${anilistId} not found` },
@@ -29,19 +32,19 @@ export async function GET(request: NextRequest) {
 
       return NextResponse.json({
         source: 'anilist',
-        ...formatAniListData(anime),
+        ...anime,
       });
     }
 
-    if (search) {
+    if (searchQuery) {
       // Search anime on AniList
-      const results = await searchAniList(search, page);
+      const result = await search(searchQuery, page, perPage, type);
       
       return NextResponse.json({
         source: 'anilist',
-        query: search,
-        page,
-        results: results.map(formatAniListData),
+        query: searchQuery,
+        type,
+        ...result,
       });
     }
 

@@ -1,6 +1,7 @@
 // Provider Index - Central hub for all providers
 import gogoanime from './gogoanime';
 import zoro from './zoro';
+import animepahe from './animepahe';
 import { SearchResponse, AnimeInfo, AnimeResult } from '../types';
 
 // Provider type
@@ -8,9 +9,9 @@ interface Provider {
   name: string;
   baseUrl: string;
   search: (query: string, page?: number) => Promise<SearchResponse>;
-  getInfo: (id: string) => Promise<AnimeInfo | null>;
+  getInfo: (id: string, episodePage?: number) => Promise<AnimeInfo | null>;
   getEpisodeSources: (episodeId: string) => Promise<{ sources: { url: string; quality: string }[] } | null>;
-  getRecentEpisodes?: (page?: number) => Promise<AnimeResult[]>;
+  getRecentEpisodes?: (page?: number) => Promise<AnimeResult[] | { provider: string; currentPage: number; totalPages: number; results: AnimeResult[] }>;
   getPopular?: (page?: number) => Promise<AnimeResult[]>;
   getTopAiring?: (page?: number) => Promise<AnimeResult[]>;
 }
@@ -19,6 +20,7 @@ interface Provider {
 const providers: Record<string, Provider> = {
   gogoanime,
   zoro,
+  animepahe,
 };
 
 // Get a specific provider
@@ -95,7 +97,7 @@ export async function searchWithFallback(
 }
 
 // Export individual providers
-export { gogoanime, zoro };
+export { gogoanime, zoro, animepahe };
 
 // Default export
 export default providers;

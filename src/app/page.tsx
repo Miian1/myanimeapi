@@ -39,28 +39,33 @@ interface AnimeInfo {
   id: string;
   title: string;
   image: string;
-  description: string;
-  status: string;
-  releaseDate: string;
-  genres: string[];
-  subOrDub: string;
-  type: string;
-  episodes: { id: string; number: number }[];
-  totalEpisodes: number;
+  description?: string;
+  status?: string;
+  releaseDate?: string;
+  genres?: string[];
+  subOrDub?: string;
+  type?: string;
+  episodes?: { id: string; number: number }[];
+  totalEpisodes?: number;
+  provider?: string;
 }
 
 interface AniListAnime {
-  anilistId: number;
-  title: { romaji: string; english: string; native: string };
-  description: string;
-  images: { cover: string; banner: string };
-  genres: string[];
-  score: number;
-  status: string;
-  episodes: number | null;
-  format: string;
-  season: string;
-  year: number;
+  id: string;
+  malId?: number;
+  title: { romaji?: string; english?: string; native?: string; userPreferred?: string };
+  description?: string;
+  image?: string;
+  cover?: string;
+  genres?: string[];
+  rating?: number;
+  status?: string;
+  totalEpisodes?: number;
+  type?: string;
+  season?: string;
+  releaseDate?: number;
+  duration?: number;
+  format?: string;
 }
 
 export default function Home() {
@@ -135,10 +140,17 @@ export default function Home() {
     { method: 'GET', endpoint: '/api/anime/info?id=naruto&provider=gogoanime', description: 'Get anime info' },
     { method: 'GET', endpoint: '/api/anime/episodes?id=naruto-episode-1', description: 'Get episode sources' },
     { method: 'GET', endpoint: '/api/anime/providers', description: 'List all providers' },
-    { method: 'GET', endpoint: '/api/anime/recent?provider=gogoanime', description: 'Recent episodes' },
+    { method: 'GET', endpoint: '/api/anime/recent?provider=animepahe', description: 'Recent episodes' },
     { method: 'GET', endpoint: '/api/anime/popular?provider=gogoanime', description: 'Popular anime' },
     { method: 'GET', endpoint: '/api/anime/trending', description: 'Trending (AniList)' },
     { method: 'GET', endpoint: '/api/anime/metadata?search=naruto', description: 'AniList metadata' },
+    { method: 'GET', endpoint: '/api/anime/advanced-search?q=naruto&year=2024', description: 'Advanced search' },
+    { method: 'GET', endpoint: '/api/anime/seasonal?season=SPRING&year=2024', description: 'Seasonal anime' },
+    { method: 'GET', endpoint: '/api/anime/airing-schedule', description: 'Airing schedule' },
+    { method: 'GET', endpoint: '/api/anime/genres?genres=Action,Adventure', description: 'Anime by genres' },
+    { method: 'GET', endpoint: '/api/anime/character?id=1', description: 'Character info' },
+    { method: 'GET', endpoint: '/api/anime/staff?id=1', description: 'Staff info' },
+    { method: 'GET', endpoint: '/api/anime/info?id=anime-session&episodePage=-1&provider=animepahe', description: 'AnimePahe with episodes' },
   ];
 
   return (
@@ -153,9 +165,10 @@ export default function Home() {
             A Consumet-style multi-provider anime scraper with AniList metadata integration.
             Fetch anime data from multiple sources through one unified API.
           </p>
-          <div className="flex justify-center gap-2 mt-4">
+          <div className="flex justify-center gap-2 mt-4 flex-wrap">
             <Badge variant="secondary" className="text-sm">GogoAnime</Badge>
             <Badge variant="secondary" className="text-sm">Zoro</Badge>
+            <Badge variant="secondary" className="text-sm">AnimePahe</Badge>
             <Badge variant="secondary" className="text-sm">AniList</Badge>
           </div>
         </header>
@@ -192,6 +205,7 @@ export default function Home() {
                     >
                       <option value="gogoanime">GogoAnime</option>
                       <option value="zoro">Zoro</option>
+                      <option value="animepahe">AnimePahe</option>
                     </select>
                     <Button 
                       onClick={handleSearch}
@@ -288,13 +302,15 @@ export default function Home() {
                       <p className="text-slate-300 text-sm line-clamp-4">
                         {animeInfo.description}
                       </p>
-                      <div className="flex flex-wrap gap-1">
-                        {animeInfo.genres.map((genre) => (
-                          <Badge key={genre} variant="outline" className="text-xs">
-                            {genre}
-                          </Badge>
-                        ))}
-                      </div>
+                      {(animeInfo.genres?.length ?? 0) > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {animeInfo.genres?.map((genre) => (
+                            <Badge key={genre} variant="outline" className="text-xs">
+                              {genre}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
                       <div>
                         <h4 className="text-white font-medium mb-2 flex items-center gap-2">
                           <Play className="h-4 w-4" />
@@ -302,7 +318,7 @@ export default function Home() {
                         </h4>
                         <ScrollArea className="h-40">
                           <div className="grid grid-cols-5 gap-1">
-                            {animeInfo.episodes.slice(0, 50).map((ep) => (
+                            {(animeInfo.episodes || []).slice(0, 50).map((ep) => (
                               <Button
                                 key={ep.id}
                                 size="sm"
@@ -347,21 +363,24 @@ export default function Home() {
             ) : trending.length > 0 ? (
               <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
                 {trending.map((anime) => (
-                  <Card key={anime.anilistId} className="bg-slate-800/50 border-purple-500/20 hover:border-purple-500 transition-all">
+                  <Card key={anime.id} className="bg-slate-800/50 border-purple-500/20 hover:border-purple-500 transition-all">
                     <img
-                      src={anime.images.cover}
-                      alt={anime.title.romaji}
+                      src={anime.image || anime.cover || ''}
+                      alt={anime.title?.romaji || anime.title?.english || 'Anime'}
                       className="w-full h-64 object-cover rounded-t-lg"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = 'https://via.placeholder.com/300x400?text=No+Image';
+                      }}
                     />
                     <CardContent className="p-3">
                       <h3 className="text-white font-medium text-sm line-clamp-2">
-                        {anime.title.english || anime.title.romaji}
+                        {anime.title?.english || anime.title?.romaji || 'Unknown Title'}
                       </h3>
                       <div className="flex items-center justify-between mt-2">
                         <Badge variant="outline" className="text-xs">
-                          {anime.score ? `${anime.score}%` : 'N/A'}
+                          {anime.rating ? `${anime.rating}%` : 'N/A'}
                         </Badge>
-                        <span className="text-slate-400 text-xs">{anime.format}</span>
+                        <span className="text-slate-400 text-xs">{anime.type || anime.format || 'TV'}</span>
                       </div>
                     </CardContent>
                   </Card>
@@ -463,7 +482,7 @@ fetch('/api/anime/search?q=naruto&provider=gogoanime')
 
 Parameters:
 - q (required): Search query
-- provider: gogoanime | zoro (default: gogoanime)
+- provider: gogoanime | zoro | animepahe (default: gogoanime)
 - page: Page number (default: 1)
 - all: Set to "true" to search all providers
 - fallback: Set to "true" to use provider fallback`}
@@ -494,7 +513,7 @@ Response includes:
 
 Parameters:
 - id: Episode ID (e.g., "naruto-episode-1")
-- provider: gogoanime | zoro
+- provider: gogoanime | zoro | animepahe
 - extract: Set to "true" to extract video URLs`}
                     </pre>
                   </div>
@@ -513,11 +532,30 @@ GET /api/anime/metadata?id=21
 // Get trending anime
 GET /api/anime/trending
 
+// Advanced search with filters
+GET /api/anime/advanced-search?q=naruto&year=2024&season=SPRING
+
+// Seasonal anime
+GET /api/anime/seasonal?season=SPRING&year=2024
+
+// Airing schedule
+GET /api/anime/airing-schedule
+
+// Anime by genres
+GET /api/anime/genres?genres=Action,Adventure
+
+// Character info
+GET /api/anime/character?id=1
+
+// Staff info
+GET /api/anime/staff?id=1
+
 Returns:
 - High-quality cover images
 - Scores and popularity
 - Characters and voice actors
-- Recommendations and relations`}
+- Recommendations and relations
+- Studios and staff`}
                     </pre>
                   </div>
                 </section>
@@ -537,8 +575,11 @@ Returns:
 │   └── lib/scraper/
 │       ├── providers/      # Site scrapers
 │       │   ├── gogoanime.ts
-│       │   └── zoro.ts
+│       │   ├── zoro.ts
+│       │   └── animepahe.ts
 │       ├── extractors/     # Video extraction
+│       │   ├── vidstream.ts
+│       │   └── kwik.ts
 │       └── utils/          # Helper functions`}
                     </pre>
                   </div>
@@ -552,7 +593,7 @@ Returns:
         <footer className="mt-16 text-center text-slate-500 text-sm">
           <p>Built with Next.js • Multi-Provider Anime Scraper API</p>
           <p className="mt-2">
-            Supports GogoAnime, Zoro, and AniList integration
+            Supports GogoAnime, Zoro, AnimePahe, and AniList integration
           </p>
         </footer>
       </div>
